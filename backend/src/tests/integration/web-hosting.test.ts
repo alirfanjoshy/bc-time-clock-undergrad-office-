@@ -18,6 +18,7 @@ describe('combined web and API hosting', () => {
   it('serves the website and installation manifest with revalidation', async () => {
     const page = await request(app).get('/');
     expect(page.status).toBe(200);
+    expect((await request(app).get('/face-check')).status).toBe(200);
     expect(page.text).toContain('BC Time Clock');
     expect(page.headers['cache-control']).toBe('no-cache');
     expect(page.headers['content-security-policy']).toContain("frame-src 'self' https://www.google.com");

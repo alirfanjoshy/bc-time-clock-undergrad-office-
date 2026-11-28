@@ -1,3 +1,4 @@
+import { clockConfig } from '../verification/config.js';
 import { AppError } from '../utils/errors.js';
 import {
   createClockInEntry,
@@ -21,6 +22,8 @@ export async function getClockStatus(userId: string) {
 
   return {
     isClockedIn: Boolean(openEntry),
+    pcVerificationRequired: clockConfig().CLOCK_PC_VERIFICATION_REQUIRED === 'true',
+    verificationRequired: clockConfig().CLOCK_VERIFICATION_REQUIRED === 'true',
     currentEntry: openEntry ? { id: openEntry.id, clockIn: openEntry.clockIn } : null,
     todayMinutes: (todayTotal._sum.totalMinutes ?? 0) + openMinutes,
     weekMinutes: (weekTotal._sum.totalMinutes ?? 0) + openMinutes,
@@ -28,6 +31,8 @@ export async function getClockStatus(userId: string) {
 }
 
 export async function clockIn(userId: string) {
+  if (clockConfig().CLOCK_PC_VERIFICATION_REQUIRED === 'true') throw new AppError(403, 'VERIFICATION_REQUIRED', 'Verify your face and location on your phone, then clock in on the PC.');
+  if (clockConfig().CLOCK_VERIFICATION_REQUIRED === 'true') throw new AppError(403, 'VERIFICATION_REQUIRED', 'Scan the office QR with your phone to verify your clock action.');
   const existing = await findOpenEntryForUser(userId);
 
   if (existing) {
@@ -39,6 +44,7 @@ export async function clockIn(userId: string) {
 }
 
 export async function clockOut(userId: string) {
+  if (clockConfig().CLOCK_VERIFICATION_REQUIRED === 'true') throw new AppError(403, 'VERIFICATION_REQUIRED', 'Scan the office QR with your phone to verify your clock action.');
   const openEntry = await findOpenEntryForUser(userId);
 
   if (!openEntry) {

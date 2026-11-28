@@ -26,7 +26,7 @@ export class ApiError extends Error {
   }
 }
 
-async function requestJson<T>(
+export async function quietApiRequest<T>(
   path: string,
   options: RequestInit & { accessToken?: string } = {},
 ): Promise<T> {
@@ -89,7 +89,7 @@ async function requestBlob(
 }
 
 export function apiRequest<T>(path: string, options: RequestInit & { accessToken?: string } = {}): Promise<T> {
-  return withActivity(() => requestJson<T>(path, options));
+  return withActivity(() => quietApiRequest<T>(path, options));
 }
 
 export function apiBlob(path: string, options: RequestInit & { accessToken?: string } = {}): Promise<{ blob: Blob; fileName: string }> {

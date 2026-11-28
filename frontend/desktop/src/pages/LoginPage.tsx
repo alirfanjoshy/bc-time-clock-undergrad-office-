@@ -20,7 +20,6 @@ export function LoginPage() {
   const [adminRegistrationCode, setAdminRegistrationCode] = useState('');
   const [showPassword, setShowPassword] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const [authenticatorCode, setAuthenticatorCode] = useState('');
 
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -28,7 +27,7 @@ export function LoginPage() {
     setError(null);
     try {
       if (mode === 'signin') {
-        await signIn(email, password, authenticatorCode || undefined);
+        await signIn(email, password);
       } else {
         await register({
           firstName,
@@ -140,7 +139,6 @@ export function LoginPage() {
             </button>
           </span>
           </label>
-          {error?.includes('authenticator') || error?.includes('six-digit') ? <label>Authenticator code<input inputMode="numeric" maxLength={6} value={authenticatorCode} onChange={(event) => setAuthenticatorCode(event.target.value.replace(/\D/g, ''))} placeholder="123456" /></label> : null}
         {error ? <p className="error">{error}</p> : null}
         <button disabled={isSigningIn} type="submit">
           {isSigningIn ? (mode === 'signin' ? 'Signing in…' : 'Creating account…') : mode === 'signin' ? 'Log in' : 'Sign up'}
