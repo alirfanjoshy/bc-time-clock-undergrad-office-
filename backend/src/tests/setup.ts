@@ -1,6 +1,6 @@
 process.env.NODE_ENV = 'test';
 process.env.PORT = '4001';
-process.env.DATABASE_URL = 'postgresql://postgres:postgres@localhost:5432/bc_timeclock_test';
+process.env.DATABASE_URL = process.env.CLOCK_TEST_DATABASE_URL ?? 'postgresql://postgres:postgres@localhost:5432/bc_timeclock_test';
 process.env.JWT_ACCESS_SECRET = 'test-access-secret-with-at-least-thirty-two-characters';
 process.env.JWT_REFRESH_SECRET = 'test-refresh-secret-with-at-least-thirty-two-characters';
 process.env.ACCESS_TOKEN_TTL_MINUTES = '15';

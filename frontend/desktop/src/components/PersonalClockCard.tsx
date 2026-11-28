@@ -1,7 +1,9 @@
+import { PcFaceGate } from './PcFaceGate';
 import { useCallback, useEffect, useState } from 'react';
 import { clockIn, clockOut, getStatus, TimeStatus } from '../api/time';
 import { useAuth } from '../auth/AuthContext';
 import { formatElapsedSeconds, formatMinutes, formatTime } from '../utils/time';
+import { ApiError } from '../api/client';
 
 export function PersonalClockCard({ onChanged }: { onChanged?: () => void } = {}) {
   const { accessToken } = useAuth();
@@ -40,8 +42,8 @@ export function PersonalClockCard({ onChanged }: { onChanged?: () => void } = {}
       }
       await load();
       onChanged?.();
-    } catch {
-      setError('Clock action failed.');
+    } catch (caught) {
+      setError(caught instanceof ApiError ? caught.message : 'Clock action failed. Please try again.');
     } finally {
       setSaving(false);
     }
@@ -62,10 +64,11 @@ export function PersonalClockCard({ onChanged }: { onChanged?: () => void } = {}
         <div><span>Today</span><strong>{formatMinutes(status?.todayMinutes)}</strong></div>
         <div><span>This Week</span><strong>{formatMinutes(status?.weekMinutes)}</strong></div>
       </div>
+      {status?.pcVerificationRequired && !status.isClockedIn ? <PcFaceGate onClockedIn={() => { void load(); onChanged?.(); }} /> : null}
       {error ? <p className="error">{error}</p> : null}
-      <button className={status?.isClockedIn ? 'clock-out-action' : 'clock-in-action'} disabled={saving || !status} onClick={toggleClock} type="button">
-        {saving ? 'Saving...' : status?.isClockedIn ? 'Clock Out' : 'Clock In'}
-      </button>
+      {!(status?.pcVerificationRequired && !status.isClockedIn) && <button className={status?.isClockedIn ? 'clock-out-action' : 'clock-in-action'} disabled={saving || !status || status.verificationRequired} onClick={toggleClock} type="button">
+        {status?.verificationRequired ? 'Scan Office QR on Your Phone' : saving ? 'Saving...' : status?.isClockedIn ? 'Clock Out' : 'Clock In'}
+      </button>}
     </section>
   );
 }

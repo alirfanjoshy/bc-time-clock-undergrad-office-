@@ -19,6 +19,12 @@ enum TimeEntryStatus {
 }
 
 enum AuditAction {
+  CLOCK_VERIFICATION
+  VERIFICATION_REVIEW
+  WORKPLACE_CONFIGURED
+  KIOSK_REGISTERED
+  FACE_ENROLLED
+  EVIDENCE_CLEANED
   TIME_ENTRY_EDITED
   EMPLOYEE_CREATED
   EMPLOYEE_DISABLED
@@ -49,46 +55,50 @@ model Department {
 }
 
 model User {
-  id                String         @id @default(uuid())
-  firstName         String
-  lastName          String
-  email             String         @unique
-  employeeId        String         @unique @default(cuid())
-  passwordHash      String
-  role              UserRole       @default(EMPLOYEE)
-  departmentId      String
-  department        Department     @relation(fields: [departmentId], references: [id])
-  isActive          Boolean        @default(true)
-  totpSecret        String?
-  totpEnabled       Boolean        @default(false)
-  timeEntries       TimeEntry[]    @relation("UserTimeEntries")
-  editedTimeEntries TimeEntry[]    @relation("EditedTimeEntries")
-  timesheets        Timesheet[]
-  auditLogsAuthored AuditLog[]     @relation("AuditActor")
-  auditLogsTargeted AuditLog[]     @relation("AuditTarget")
-  reportExports     ReportExport[]
-  refreshTokens     RefreshToken[]
-  createdAt         DateTime       @default(now())
-  updatedAt         DateTime       @updatedAt
+  id                  String              @id @default(uuid())
+  firstName           String
+  lastName            String
+  email               String              @unique
+  employeeId          String              @unique @default(cuid())
+  passwordHash        String
+  role                UserRole            @default(EMPLOYEE)
+  departmentId        String
+  department          Department          @relation(fields: [departmentId], references: [id])
+  isActive            Boolean             @default(true)
+  totpSecret          String?
+  totpEnabled         Boolean             @default(false)
+  faceEnrollment      FaceEnrollment?
+  clockVerifications  ClockVerification[] @relation("VerificationEmployee")
+  verificationReviews ClockVerification[] @relation("VerificationReviewer")
+  timeEntries         TimeEntry[]         @relation("UserTimeEntries")
+  editedTimeEntries   TimeEntry[]         @relation("EditedTimeEntries")
+  timesheets          Timesheet[]
+  auditLogsAuthored   AuditLog[]          @relation("AuditActor")
+  auditLogsTargeted   AuditLog[]          @relation("AuditTarget")
+  reportExports       ReportExport[]
+  refreshTokens       RefreshToken[]
+  createdAt           DateTime            @default(now())
+  updatedAt           DateTime            @updatedAt
 
   @@map("users")
 }
 
 model TimeEntry {
-  id           String          @id @default(uuid())
-  userId       String
-  user         User            @relation("UserTimeEntries", fields: [userId], references: [id])
-  clockIn      DateTime
-  clockOut     DateTime?
-  workDate     DateTime        @db.Date
-  totalMinutes Int?
-  status       TimeEntryStatus @default(CLOCKED_IN)
-  notes        String?
-  editedBy     String?
-  editor       User?           @relation("EditedTimeEntries", fields: [editedBy], references: [id])
-  editReason   String?
-  createdAt    DateTime        @default(now())
-  updatedAt    DateTime        @updatedAt
+  id            String              @id @default(uuid())
+  userId        String
+  user          User                @relation("UserTimeEntries", fields: [userId], references: [id])
+  verifications ClockVerification[]
+  clockIn       DateTime
+  clockOut      DateTime?
+  workDate      DateTime            @db.Date
+  totalMinutes  Int?
+  status        TimeEntryStatus     @default(CLOCKED_IN)
+  notes         String?
+  editedBy      String?
+  editor        User?               @relation("EditedTimeEntries", fields: [editedBy], references: [id])
+  editReason    String?
+  createdAt     DateTime            @default(now())
+  updatedAt     DateTime            @updatedAt
 
   @@index([userId, workDate])
   @@index([status])
@@ -159,4 +169,117 @@ model RefreshToken {
 
   @@index([userId])
   @@map("refresh_tokens")
+}
+
+enum VerificationCheck {
+  PASS
+  FAIL
+  UNCERTAIN
+  NOT_AVAILABLE
+}
+
+enum ClockAction {
+  CLOCK_IN
+  CLOCK_OUT
+}
+
+enum VerificationStatus {
+  PENDING
+  VERIFIED
+  NEEDS_REVIEW
+  REJECTED
+  EXCEPTION_APPROVED
+}
+
+model Workplace {
+  id                        String              @id @default(uuid())
+  name                      String
+  latitude                  Float
+  longitude                 Float
+  radiusMeters              Float               @default(50)
+  maxLocationAccuracyMeters Float               @default(30)
+  active                    Boolean             @default(true)
+  createdAt                 DateTime            @default(now())
+  updatedAt                 DateTime            @updatedAt
+  stations                  KioskStation[]
+  verifications             ClockVerification[]
+}
+
+model KioskStation {
+  id             String              @id @default(uuid())
+  name           String
+  workplaceId    String
+  workplace      Workplace           @relation(fields: [workplaceId], references: [id])
+  active         Boolean             @default(true)
+  credentialHash String              @unique
+  createdAt      DateTime            @default(now())
+  lastSeenAt     DateTime?
+  sessions       QrSession[]
+  verifications  ClockVerification[]
+}
+
+model QrSession {
+  id             String              @id @default(uuid())
+  tokenHash      String              @unique
+  kioskStationId String
+  kioskStation   KioskStation        @relation(fields: [kioskStationId], references: [id])
+  expiresAt      DateTime
+  createdAt      DateTime            @default(now())
+  verifications  ClockVerification[]
+
+  @@index([expiresAt])
+}
+
+model FaceEnrollment {
+  id                String   @id @default(uuid())
+  userId            String   @unique
+  user              User     @relation(fields: [userId], references: [id])
+  encryptedTemplate String
+  modelVersion      String
+  enrolledAt        DateTime @default(now())
+  active            Boolean  @default(false)
+}
+
+model ClockVerification {
+  id                     String             @id @default(uuid())
+  attemptId              String
+  pcSessionHash          String?
+  phoneTokenHash         String?            @unique
+  enrollmentVersion      DateTime?
+  consumedAt             DateTime?
+  userId                 String
+  user                   User               @relation("VerificationEmployee", fields: [userId], references: [id])
+  workplaceId            String
+  workplace              Workplace          @relation(fields: [workplaceId], references: [id])
+  kioskStationId         String
+  kioskStation           KioskStation       @relation(fields: [kioskStationId], references: [id])
+  qrSessionId            String
+  qrSession              QrSession          @relation(fields: [qrSessionId], references: [id])
+  action                 ClockAction
+  expectedEntryId        String?
+  timeEntryId            String?
+  timeEntry              TimeEntry?         @relation(fields: [timeEntryId], references: [id])
+  latitude               Float?
+  longitude              Float?
+  locationAccuracyMeters Float?
+  distanceMeters         Float?
+  qrStatus               VerificationCheck  @default(PASS)
+  locationStatus         VerificationCheck  @default(NOT_AVAILABLE)
+  faceStatus             VerificationCheck  @default(NOT_AVAILABLE)
+  livenessStatus         VerificationCheck  @default(NOT_AVAILABLE)
+  faceMatchScore         Float?
+  challenge              String
+  expiresAt              DateTime
+  overallStatus          VerificationStatus @default(PENDING)
+  exceptionReason        String?
+  reviewReason           String?
+  reviewedById           String?
+  reviewedBy             User?              @relation("VerificationReviewer", fields: [reviewedById], references: [id])
+  reviewedAt             DateTime?
+  flagged                Boolean            @default(false)
+  createdAt              DateTime           @default(now())
+  completedAt            DateTime?
+
+  @@unique([userId, attemptId])
+  @@index([overallStatus, createdAt])
 }

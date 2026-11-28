@@ -1,3 +1,5 @@
+import { FaceProfileSection } from './ClockVerificationPage';
+import { VerificationReviewPage } from './VerificationReviewPage';
 import { ChangeEvent, useCallback, useEffect, useState } from "react";
 import {
   BarChart3,
@@ -29,7 +31,6 @@ import { TimesheetsPage } from "./TimesheetsPage";
 import { AuditLogsPage } from "./AuditLogsPage";
 import { TimeEntry } from "../types/api";
 import { formatMinutes, formatTime } from "../utils/time";
-import { enableMfa, setupMfa } from "../api/auth";
 
 type Tab =
   | "home"
@@ -39,7 +40,8 @@ type Tab =
   | "reports"
   | "employees"
   | "team-timesheets"
-  | "audit";
+  | "audit"
+  | "verification";
 const dateKey = (date: Date) =>
   `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, "0")}-${String(date.getDate()).padStart(2, "0")}`;
 const entryMinutes = (entry: TimeEntry) =>
@@ -59,11 +61,6 @@ export function EmployeePortalPage() {
   const [error, setError] = useState("");
   const [sharing, setSharing] = useState(false);
   const [avatar, setAvatar] = useState<string | null>(() => user ? window.localStorage.getItem(`bc-avatar-${user.id}`) : null);
-  const [mfaSetup, setMfaSetup] = useState<{ qrCode: string; secret: string } | null>(null);
-  const [mfaCode, setMfaCode] = useState('');
-  const [mfaMessage, setMfaMessage] = useState('');
-  async function beginMfa() { if (!accessToken || mfaSetup) return; setMfaSetup(await setupMfa(accessToken)); setMfaMessage(''); }
-  async function confirmMfa() { if (!accessToken) return; try { await enableMfa(accessToken, mfaCode); window.location.reload(); } catch { setMfaMessage('That code is not valid. Try the current six-digit code.'); } }
   const today = new Date();
   const [dateStart, setDateStart] = useState(
     dateKey(new Date(today.getFullYear(), today.getMonth(), 1)),
@@ -155,6 +152,7 @@ export function EmployeePortalPage() {
         },
         { key: "reports" as Tab, label: "Reports", icon: FileText },
         { key: "audit" as Tab, label: "Audit Logs", icon: ShieldCheck },
+        { key: "verification" as Tab, label: "Verification Review", icon: ShieldCheck },
         { key: "profile" as Tab, label: "My Profile", icon: UserRound },
       ]
     : [
@@ -249,6 +247,7 @@ export function EmployeePortalPage() {
         </button>
       </header>
       <div className="desktop-workspace">
+        {admin && tab === "verification" ? <VerificationReviewPage /> : null}
         {tab === "home" ? (
           <>
             <section className="mobile-web-greeting">
@@ -492,8 +491,9 @@ export function EmployeePortalPage() {
                   EMPLID: {user?.employeeId}
                 </p>
               </div>
-              {!user?.totpEnabled && (!mfaSetup ? <div className="security-setup"><strong>Account security</strong><p>Set up Microsoft Authenticator once. It will be required whenever you sign in.</p><button type="button" onClick={() => void beginMfa()}>Set up once</button></div> : <div className="mfa-setup"><strong>Finish account security setup</strong><p>Scan this QR code in Microsoft Authenticator, then enter the six-digit code.</p><img src={mfaSetup.qrCode} alt="Authenticator setup QR code" /><small>Or enter this key: {mfaSetup.secret}</small><input inputMode="numeric" maxLength={6} placeholder="6-digit code" value={mfaCode} onChange={(event) => setMfaCode(event.target.value.replace(/\D/g, ''))} /><button type="button" onClick={() => void confirmMfa()}>Confirm setup</button><p>{mfaMessage}</p></div>)}
             </div>
+            <FaceProfileSection />
+            {admin && <button onClick={() => setTab("verification")}>Verification Review & Kiosk Setup</button>}
             <OfficeLocationCard />
             <button className="mobile-signout" onClick={signOut}>
               Sign Out

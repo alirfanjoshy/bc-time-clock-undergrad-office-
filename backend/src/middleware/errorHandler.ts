@@ -34,7 +34,8 @@ export function errorHandler(error: unknown, _req: Request, res: Response, _next
     return;
   }
 
-  console.error(error);
+  // Error objects may include request bodies, tokens, or database arguments.
+  console.error('Request failed with an unhandled error (details suppressed).');
   res.status(500).json({
     error: {
       code: 'INTERNAL_SERVER_ERROR',

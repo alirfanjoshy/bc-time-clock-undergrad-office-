@@ -3,6 +3,8 @@ import { TimeEntry } from '../types/api';
 
 export type TimeStatus = {
   isClockedIn: boolean;
+  verificationRequired?: boolean;
+  pcVerificationRequired?: boolean;
   currentEntry: Pick<TimeEntry, 'id' | 'clockIn'> | null;
   todayMinutes: number;
   weekMinutes: number;
